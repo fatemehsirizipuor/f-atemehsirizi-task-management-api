@@ -1,0 +1,111 @@
+openapi: 3.0.3
+info:
+  title: Task Management API
+  version: 1.0.0
+  description: REST API for user authentication and task management. Bearer token is a Laravel Sanctum personal access token.
+servers:
+  - url: http://localhost:8000/api/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: Sanctum token}
+  schemas:
+    TaskInput:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, maxLength: 180, example: Prepare project}
+        description: {type: string, nullable: true}
+        status: {type: string, enum: [pending, completed], default: pending}
+        due_date: {type: string, format: date, nullable: true}
+        assigned_to: {type: integer, nullable: true, description: Existing user ID}
+paths:
+  /register:
+    post:
+      security: []
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name: {type: string}
+                email: {type: string, format: email}
+                password: {type: string, minLength: 8}
+                password_confirmation: {type: string}
+      responses: {'201': {description: User registered and token issued}, '422': {description: Validation error}}
+  /login:
+    post:
+      security: []
+      summary: Login and receive bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string}
+      responses: {'200': {description: Login successful}, '422': {description: Invalid credentials or validation error}}
+  /logout:
+    post:
+      summary: Revoke current access token
+      responses: {'200': {description: Logged out}, '401': {description: Unauthenticated}}
+  /me:
+    get:
+      summary: Current authenticated user
+      responses: {'200': {description: User profile}}
+  /tasks:
+    get:
+      summary: List visible tasks; filter by status and assignee
+      parameters:
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, completed]}
+        - in: query
+          name: assigned_to
+          schema: {type: integer}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 1}
+      responses: {'200': {description: Paginated tasks}}
+    post:
+      summary: Create task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskInput'}
+      responses: {'201': {description: Task created}, '422': {description: Validation error}}
+  /tasks/{task}:
+    parameters:
+      - in: path
+        name: task
+        required: true
+        schema: {type: integer}
+    get:
+      summary: Show task
+      responses: {'200': {description: Task details}, '403': {description: Forbidden}, '404': {description: Not found}}
+    put:
+      summary: Update task or assign to another user
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskInput'}
+      responses: {'200': {description: Updated}, '403': {description: Forbidden}, '422': {description: Validation error}}
+    patch:
+      summary: Partially update task
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TaskInput'}
+      responses: {'200': {description: Updated}}
+    delete:
+      summary: Delete task (creator only)
+      responses: {'200': {description: Deleted}, '403': {description: Forbidden}}
